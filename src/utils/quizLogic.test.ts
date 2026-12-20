@@ -87,10 +87,22 @@ test('checkQuestionAnswer validates numeric, comma decimal, and equivalent fract
   assert.equal(checkQuestionAnswer(qDec, '0,35'), false);
 });
 
-test('scope filtering excludes semester 2 units when sem1 is selected', () => {
+test('scope filtering splits semester 1 (units 1-4) and semester 2 (units 5-7 starting from limesi)', () => {
   const sem1Questions = filterByScopeAndUnit(QUIZ_QUESTIONS, 'sem1', 'all');
-  assert.equal(sem1Questions.length, 30);
-  assert.ok(sem1Questions.every((q) => q.unitId !== 'kombinatorika' && q.unitId !== 'vjerojatnost'));
+  assert.equal(sem1Questions.length, 24);
+  assert.ok(
+    sem1Questions.every(
+      (q) => q.unitId !== 'limesi' && q.unitId !== 'kombinatorika' && q.unitId !== 'vjerojatnost'
+    )
+  );
+
+  const sem2Questions = filterByScopeAndUnit(QUIZ_QUESTIONS, 'sem2', 'all');
+  assert.equal(sem2Questions.length, 18);
+  assert.ok(
+    sem2Questions.every(
+      (q) => q.unitId === 'limesi' || q.unitId === 'kombinatorika' || q.unitId === 'vjerojatnost'
+    )
+  );
 });
 
 test('searchFormulas finds Croatian names, symbols, and keywords', () => {
@@ -98,8 +110,11 @@ test('searchFormulas finds Croatian names, symbols, and keywords', () => {
   assert.equal(moivre.length, 1);
   assert.equal(moivre[0].id, 'f-k6');
 
-  const tele = searchFormulas(FORMULAS, 'teleskopski', 'sem1', 'all');
-  assert.equal(tele.length, 2);
+  const teleSem2 = searchFormulas(FORMULAS, 'teleskopski', 'sem2', 'all');
+  assert.equal(teleSem2.length, 2);
+
+  const teleSem1 = searchFormulas(FORMULAS, 'teleskopski', 'sem1', 'all');
+  assert.equal(teleSem1.length, 0);
 
   const noneInSem1 = searchFormulas(FORMULAS, 'dijagonale', 'sem1', 'all');
   assert.equal(noneInSem1.length, 0);

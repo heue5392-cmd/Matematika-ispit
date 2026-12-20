@@ -9,7 +9,8 @@ import {
 } from 'lucide-react';
 import type { FlashcardStatus, ScopeFilter, StudyProgress, TabId, UnitId } from './types/math';
 import { clearProgress, loadProgress, loadTheme, saveProgress, saveTheme } from './utils/storage';
-import { applyQuizAttempt } from './utils/quizLogic';
+import { applyExtraAttempt, applyQuizAttempt } from './utils/quizLogic';
+import { getUnitsForScope, isUnitInScope } from './data/units';
 import { LessonsView } from './components/LessonsView';
 import { FlashcardsView } from './components/FlashcardsView';
 import { FormulasView } from './components/FormulasView';
@@ -50,19 +51,18 @@ export default function App() {
 
   const handleScopeChange = (nextScope: ScopeFilter) => {
     setScope(nextScope);
-    if (nextScope === 'sem1') {
-      if (lessonUnit === 'kombinatorika' || lessonUnit === 'vjerojatnost') {
-        setLessonUnit('binom');
-      }
-      if (flashcardUnit === 'kombinatorika' || flashcardUnit === 'vjerojatnost') {
-        setFlashcardUnit('all');
-      }
-      if (formulaUnit === 'kombinatorika' || formulaUnit === 'vjerojatnost') {
-        setFormulaUnit('all');
-      }
-      if (quizUnit === 'kombinatorika' || quizUnit === 'vjerojatnost') {
-        setQuizUnit('all');
-      }
+    const nextUnits = getUnitsForScope(nextScope);
+    if (!isUnitInScope(lessonUnit, nextScope) && nextUnits.length > 0) {
+      setLessonUnit(nextUnits[0].id);
+    }
+    if (flashcardUnit !== 'all' && !isUnitInScope(flashcardUnit, nextScope)) {
+      setFlashcardUnit('all');
+    }
+    if (formulaUnit !== 'all' && !isUnitInScope(formulaUnit, nextScope)) {
+      setFormulaUnit('all');
+    }
+    if (quizUnit !== 'all' && !isUnitInScope(quizUnit, nextScope)) {
+      setQuizUnit('all');
     }
   };
 
@@ -88,6 +88,10 @@ export default function App() {
 
   const handleSubmitAnswer = (questionId: string, selectedAnswer: string, isCorrect: boolean) => {
     setProgress((prev) => applyQuizAttempt(prev, questionId, selectedAnswer, isCorrect));
+  };
+
+  const handleSubmitExtraAnswer = (isCorrect: boolean) => {
+    setProgress((prev) => applyExtraAttempt(prev, isCorrect));
   };
 
   const handleResetProgress = () => {
@@ -205,6 +209,7 @@ export default function App() {
             onUnitChange={setQuizUnit}
             progress={progress}
             onSubmitAnswer={handleSubmitAnswer}
+            onSubmitExtraAnswer={handleSubmitExtraAnswer}
             onResetProgress={handleResetProgress}
           />
         )}

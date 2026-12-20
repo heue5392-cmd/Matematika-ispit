@@ -15,6 +15,8 @@ export function createEmptyProgress(): StudyProgress {
     quizAttempts: {},
     streak: 0,
     bestStreak: 0,
+    extraSolved: 0,
+    extraCorrect: 0,
   };
 }
 
@@ -155,6 +157,20 @@ export function applyQuizAttempt(
         timestamp: Date.now(),
       },
     },
+    streak: nextStreak,
+    bestStreak: Math.max(progress.bestStreak, nextStreak),
+  };
+}
+
+export function applyExtraAttempt(
+  progress: StudyProgress,
+  isCorrect: boolean
+): StudyProgress {
+  const nextStreak = isCorrect ? progress.streak + 1 : 0;
+  return {
+    ...progress,
+    extraSolved: (progress.extraSolved ?? 0) + 1,
+    extraCorrect: (progress.extraCorrect ?? 0) + (isCorrect ? 1 : 0),
     streak: nextStreak,
     bestStreak: Math.max(progress.bestStreak, nextStreak),
   };

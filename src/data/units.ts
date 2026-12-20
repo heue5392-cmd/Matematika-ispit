@@ -51,7 +51,7 @@ export const MATH_UNITS: MathUnit[] = [
     title: 'Limesi i geometrijski red',
     shortTitle: 'Limesi i red',
     subtitle: 'Konvergencija, limesi razlomaka i beskonačna suma',
-    semester: 1,
+    semester: 2,
     accentText: 'text-indigo-700 dark:text-indigo-300',
     accentSurface: 'bg-indigo-50 dark:bg-indigo-950/50',
     accentBar: 'bg-indigo-600 dark:bg-indigo-400',
@@ -89,10 +89,13 @@ export const UNIT_MAP: Record<UnitId, MathUnit> = MATH_UNITS.reduce(
 );
 
 export function getUnitsForScope(scope: ScopeFilter): MathUnit[] {
-  return scope === 'sem1' ? MATH_UNITS.filter((u) => u.semester === 1) : MATH_UNITS;
+  if (scope === 'sem1') return MATH_UNITS.filter((u) => u.semester === 1);
+  if (scope === 'sem2') return MATH_UNITS.filter((u) => u.semester === 2);
+  return MATH_UNITS;
 }
 
 export function isUnitInScope(unitId: UnitId, scope: ScopeFilter): boolean {
   if (scope === 'all') return true;
-  return UNIT_MAP[unitId].semester === 1;
+  if (scope === 'sem1') return UNIT_MAP[unitId].semester === 1;
+  return UNIT_MAP[unitId].semester === 2;
 }

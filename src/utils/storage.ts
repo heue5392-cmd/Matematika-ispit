@@ -15,6 +15,8 @@ export function loadProgress(): StudyProgress {
       quizAttempts: parsed.quizAttempts ?? {},
       streak: typeof parsed.streak === 'number' ? parsed.streak : 0,
       bestStreak: typeof parsed.bestStreak === 'number' ? parsed.bestStreak : 0,
+      extraSolved: typeof parsed.extraSolved === 'number' ? parsed.extraSolved : 0,
+      extraCorrect: typeof parsed.extraCorrect === 'number' ? parsed.extraCorrect : 0,
     };
   } catch {
     return createEmptyProgress();

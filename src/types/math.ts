@@ -1,6 +1,6 @@
 export type TabId = 'lessons' | 'flashcards' | 'formulas' | 'quiz';
 
-export type ScopeFilter = 'all' | 'sem1';
+export type ScopeFilter = 'all' | 'sem1' | 'sem2';
 
 export type UnitId =
   | 'binom'
@@ -111,4 +111,6 @@ export interface StudyProgress {
   quizAttempts: Record<string, QuizAttempt>;
   streak: number;
   bestStreak: number;
+  extraSolved?: number;
+  extraCorrect?: number;
 }

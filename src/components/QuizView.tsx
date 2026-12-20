@@ -5,10 +5,12 @@ import {
   ChevronRight,
   Lightbulb,
   ListOrdered,
+  RefreshCw,
   RotateCcw,
+  Undo2,
   XCircle,
 } from 'lucide-react';
-import type { ScopeFilter, StudyProgress, UnitId } from '../types/math';
+import type { QuizAttempt, QuizQuestion, ScopeFilter, StudyProgress, UnitId } from '../types/math';
 import { QUIZ_QUESTIONS } from '../data/questions';
 import { getUnitsForScope, UNIT_MAP } from '../data/units';
 import {
@@ -16,8 +18,15 @@ import {
   computeQuizStats,
   filterByScopeAndUnit,
 } from '../utils/quizLogic';
+import { generateSimilarQuestion } from '../utils/problemGenerator';
 import { MathTex } from './MathTex';
 import { FilterBar } from './FilterBar';
+
+interface VariantState {
+  question: QuizQuestion;
+  variantNumber: number;
+  attempt?: QuizAttempt;
+}
 
 interface QuizViewProps {
   scope: ScopeFilter;
@@ -26,6 +35,7 @@ interface QuizViewProps {
   onUnitChange: (unit: UnitId | 'all') => void;
   progress: StudyProgress;
   onSubmitAnswer: (questionId: string, selectedAnswer: string, isCorrect: boolean) => void;
+  onSubmitExtraAnswer: (isCorrect: boolean) => void;
   onResetProgress: () => void;
 }
 
@@ -36,6 +46,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
   onUnitChange,
   progress,
   onSubmitAnswer,
+  onSubmitExtraAnswer,
   onResetProgress,
 }) => {
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -44,6 +55,8 @@ export const QuizView: React.FC<QuizViewProps> = ({
   const [showSteps, setShowSteps] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [inputError, setInputError] = useState('');
+  const [variants, setVariants] = useState<Record<string, VariantState>>({});
+  const [variantCounts, setVariantCounts] = useState<Record<string, number>>({});
 
   const scopedQuestions = useMemo(
     () => filterByScopeAndUnit(QUIZ_QUESTIONS, scope, selectedUnit),
@@ -59,8 +72,14 @@ export const QuizView: React.FC<QuizViewProps> = ({
 
   const safeIndex =
     scopedQuestions.length === 0 ? 0 : Math.min(currentIndex, scopedQuestions.length - 1);
-  const question = scopedQuestions[safeIndex];
-  const existingAttempt = question ? progress.quizAttempts[question.id] : undefined;
+  const baseQuestion = scopedQuestions[safeIndex];
+  const activeVariant = baseQuestion ? variants[baseQuestion.id] : undefined;
+  const question = activeVariant?.question ?? baseQuestion;
+  const existingAttempt = baseQuestion
+    ? activeVariant
+      ? activeVariant.attempt
+      : progress.quizAttempts[baseQuestion.id]
+    : undefined;
 
   useEffect(() => {
     setShowHint(false);
@@ -73,10 +92,68 @@ export const QuizView: React.FC<QuizViewProps> = ({
     }
   }, [question?.id]);
 
+  const handleGenerateSimilar = () => {
+    if (!baseQuestion) return;
+    const nextNumber = (variantCounts[baseQuestion.id] ?? 0) + 1;
+    const generated = generateSimilarQuestion(
+      baseQuestion,
+      nextNumber,
+      question?.promptLatex,
+      question?.prompt
+    );
+    setVariantCounts((prev) => ({ ...prev, [baseQuestion.id]: nextNumber }));
+    setVariants((prev) => ({
+      ...prev,
+      [baseQuestion.id]: {
+        question: generated,
+        variantNumber: nextNumber,
+      },
+    }));
+    setTypedAnswer('');
+    setShowHint(false);
+    setShowSteps(false);
+    setInputError('');
+  };
+
+  const handleRestoreOriginal = () => {
+    if (!baseQuestion) return;
+    setVariants((prev) => {
+      const next = { ...prev };
+      delete next[baseQuestion.id];
+      return next;
+    });
+    setShowHint(false);
+    setShowSteps(false);
+    setInputError('');
+  };
+
+  const recordAttempt = (selectedAnswer: string, isCorrect: boolean) => {
+    if (!baseQuestion || !question) return;
+    if (activeVariant) {
+      const alreadyAttempted = Boolean(activeVariant.attempt);
+      setVariants((prev) => ({
+        ...prev,
+        [baseQuestion.id]: {
+          ...activeVariant,
+          attempt: {
+            isCorrect,
+            selectedAnswer,
+            timestamp: Date.now(),
+          },
+        },
+      }));
+      if (!alreadyAttempted) {
+        onSubmitExtraAnswer(isCorrect);
+      }
+    } else {
+      onSubmitAnswer(baseQuestion.id, selectedAnswer, isCorrect);
+    }
+  };
+
   const handleSelectOption = (optionId: string) => {
     if (!question) return;
     const isCorrect = checkQuestionAnswer(question, optionId);
-    onSubmitAnswer(question.id, optionId, isCorrect);
+    recordAttempt(optionId, isCorrect);
   };
 
   const handleInputSubmit = (e: React.FormEvent) => {
@@ -88,7 +165,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
     }
     setInputError('');
     const isCorrect = checkQuestionAnswer(question, typedAnswer);
-    onSubmitAnswer(question.id, typedAnswer.trim(), isCorrect);
+    recordAttempt(typedAnswer.trim(), isCorrect);
   };
 
   const goTo = (index: number) => {
@@ -113,7 +190,15 @@ export const QuizView: React.FC<QuizViewProps> = ({
             Vježba i kviz
           </h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            42 zadatka s pomoći i postupkom korak po korak. Napredak se sprema automatski.
+            42 tipa zadataka s neograničenim sličnim vježbama i postupkom korak po korak.
+            {(progress.extraSolved ?? 0) > 0 && (
+              <>
+                <span className="mx-1.5" aria-hidden="true">·</span>
+                <span className="tabular-nums font-medium text-sky-700 dark:text-sky-400">
+                  Dodatna vježba: {progress.extraCorrect ?? 0}/{progress.extraSolved}
+                </span>
+              </>
+            )}
           </p>
         </div>
 
@@ -174,6 +259,14 @@ export const QuizView: React.FC<QuizViewProps> = ({
                   {UNIT_MAP[question.unitId].shortTitle}
                   <span className="mx-1.5" aria-hidden="true">·</span>
                   {question.difficulty}
+                  {activeVariant && (
+                    <>
+                      <span className="mx-1.5" aria-hidden="true">·</span>
+                      <span className="whitespace-nowrap font-medium text-sky-700 dark:text-sky-400">
+                        Inačica #{activeVariant.variantNumber}
+                      </span>
+                    </>
+                  )}
                 </span>
                 {existingAttempt && (
                   <span
@@ -289,7 +382,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
               {existingAttempt && (
                 <div
                   role="status"
-                  className={`mt-4 rounded-xl border p-3.5 text-sm ${
+                  className={`mt-4 flex flex-col gap-2.5 rounded-xl border p-3.5 text-sm sm:flex-row sm:items-center sm:justify-between ${
                     existingAttempt.isCorrect
                       ? 'border-emerald-200 bg-emerald-50 text-emerald-950 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-100'
                       : 'border-rose-200 bg-rose-50 text-rose-950 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-100'
@@ -297,20 +390,50 @@ export const QuizView: React.FC<QuizViewProps> = ({
                 >
                   {existingAttempt.isCorrect ? (
                     <p className="font-medium">
-                      Točan odgovor! Nastavi dalje ili pogledaj postupak ispod za provjeru metode.
+                      Točan odgovor! Provjeri postupak ispod ili odmah riješi još jedan ovakav zadatak.
                     </p>
                   ) : (
                     <p className="font-medium">
                       Nije točno. Točan odgovor je:{' '}
                       <span className="font-mono font-bold">{formatCorrectAnswerLabel()}</span>. Otvori
-                      postupak korak po korak da vidiš rješenje.
+                      postupak pa probaj na novom sličnom zadatku.
                     </p>
                   )}
+                  <button
+                    type="button"
+                    onClick={handleGenerateSimilar}
+                    className={`inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                      existingAttempt.isCorrect
+                        ? 'border-emerald-300 bg-white text-emerald-900 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100 dark:hover:bg-emerald-900'
+                        : 'border-rose-300 bg-white text-rose-900 hover:bg-rose-100 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-100 dark:hover:bg-rose-900'
+                    }`}
+                  >
+                    <RefreshCw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>Još jedan ovakav</span>
+                  </button>
                 </div>
               )}
 
-              {/* Hint & Steps toggle buttons */}
+              {/* Similar task, Hint & Steps toggle buttons */}
               <div className="mt-5 flex flex-wrap gap-2.5 border-t border-slate-200 pt-4 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={handleGenerateSimilar}
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-sky-300 bg-sky-50/80 px-4 py-2 text-sm font-semibold text-sky-900 transition-colors hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-950/50 dark:text-sky-200 dark:hover:bg-sky-950/80"
+                >
+                  <RefreshCw className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Novi sličan zadatak</span>
+                </button>
+                {activeVariant && (
+                  <button
+                    type="button"
+                    onClick={handleRestoreOriginal}
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+                  >
+                    <Undo2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>Originalni zadatak</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setShowHint((prev) => !prev)}
@@ -499,6 +622,8 @@ export const QuizView: React.FC<QuizViewProps> = ({
                   setConfirmReset(false);
                   setCurrentIndex(0);
                   setTypedAnswer('');
+                  setVariants({});
+                  setVariantCounts({});
                 }}
                 className="min-h-[44px] rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700"
               >
