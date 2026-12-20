@@ -1,0 +1,6 @@
+{
+  "name": "Matematika Ispit",
+  "description": "Interaktivna mobile-first PWA aplikacija na hrvatskom jeziku za pripremu ispita iz matematike za srednju školu s lekcijama, flashcard karticama, formulama i kvizom.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Matematika Ispit ikona">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0284c7" />
+      <stop offset="100%" stop-color="#0c4a6e" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)" />
+  <circle cx="256" cy="256" r="170" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="4" />
+  <line x1="86" y1="256" x2="426" y2="256" stroke="rgba(255,255,255,0.14)" stroke-width="3" />
+  <line x1="256" y1="86" x2="256" y2="426" stroke="rgba(255,255,255,0.14)" stroke-width="3" />
+  <path
+    d="M348 164H172L272 256L172 348H348"
+    fill="none"
+    stroke="#ffffff"
+    stroke-width="38"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <circle cx="348" cy="164" r="10" fill="#7dd3fc" />
+  <circle cx="348" cy="348" r="10" fill="#7dd3fc" />
+</svg>
